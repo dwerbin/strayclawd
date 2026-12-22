@@ -52,6 +52,7 @@ const Glyph kGlyphs[] = {
     {'k', {"X..........X", "XXXXXXXXXXXX", "..X......X..", "", ""}},
     {'v', {"....X", "...X.", "X.X..", ".X...", ""}},
     {'g', {"X...X", ".XXX.", "XXXXX", ".XXX.", "X...X"}},
+    {'w', {"XXXXX", ".XXX.", "", "", ""}},
 };
 
 constexpr uint32_t kNightcap = 0x3B5BA9;
@@ -59,6 +60,14 @@ constexpr uint32_t kSanta = 0xD63A3A;
 constexpr uint32_t kWitchBand = 0x7B3FA0;
 constexpr uint32_t kPartyA = 0xE86FB0;
 constexpr uint32_t kPartyB = 0x4FC3E8;
+constexpr uint32_t kBeanie = 0x4A7FD4;
+constexpr uint32_t kBeanieDark = 0x2F5AA8;
+constexpr uint32_t kBeanieDot = 0x9EC2F7;
+constexpr uint32_t kBlade = 0xDCE6F0;
+constexpr uint32_t kPompom = 0xEEF4FF;
+constexpr uint32_t kPompomShade = 0xB9CCEB;
+constexpr uint32_t kSnowBall = 0xF4F8FF;
+constexpr uint32_t kSnowShade = 0xC3D2E6;
 constexpr uint32_t kGlasses = 0xBFBFBF;
 constexpr uint32_t kBookCover = 0x2E4A8C;
 constexpr uint32_t kGreen = 0x4FA35A;
@@ -418,6 +427,31 @@ void Canvas::DrawCrab(const Pose& p, int ox, int oy)
         row(hb - 2, 6, 9, kPartyB);
         row(hb - 1, 5, 10, kPartyA);
         break;
+    case Hat::Beanie: {
+        const int pb = hb - 6;
+        row(pb - 2, 7, 8, kPompom);
+        row(pb - 1, 6, 9, kPompom);
+        row(pb, 6, 9, kPompom);
+        Put(ox + 7, oy + pb - 2, kPaper);
+        Put(ox + 6, oy + pb - 1, kPaper);
+        Put(ox + 9, oy + pb - 1, kPompomShade);
+        row(pb, 8, 9, kPompomShade);
+        row(hb - 5, 4, 11, kBeanie);
+        row(hb - 4, 3, 12, kBeanie);
+        row(hb - 3, 2, 13, kBeanie);
+        Put(ox + 6, oy + hb - 5, kBeanieDot);
+        Put(ox + 9, oy + hb - 5, kBeanieDot);
+        Put(ox + 4, oy + hb - 4, kBeanieDot);
+        Put(ox + 8, oy + hb - 4, kBeanieDot);
+        Put(ox + 11, oy + hb - 4, kBeanieDot);
+        Put(ox + 6, oy + hb - 3, kBeanieDot);
+        Put(ox + 10, oy + hb - 3, kBeanieDot);
+        for (int x = 2; x <= 13; ++x) {
+            Put(ox + x, oy + hb - 2, x % 2 ? kBeanieDark : kBeanie);
+            Put(ox + x, oy + hb - 1, x % 2 ? kBeanieDark : kBeanie);
+        }
+        break;
+    }
     case Hat::None:
         break;
     }
@@ -522,6 +556,15 @@ void Canvas::DrawCrab(const Pose& p, int ox, int oy)
         Put(ox + 15, oy + 9, kWood);
         row(11, 2, 3, kWheel);
         row(11, 12, 13, kWheel);
+    }
+    if (p.iceSkates) {
+        for (int i = 0; i < 2; ++i) {
+            const bool lifted = (p.legs == Legs::LiftLeft && i == 0) || (p.legs == Legs::LiftRight && i == 1);
+            const int by = lifted ? kCrabH - 1 : kCrabH;
+            const int x0 = (i == 0 ? (spread ? 2 : 3) : (spread ? 11 : 10)) - 1;
+            row(by, x0, x0 + 4, kBlade);
+            Put(ox + (p.lookX < 0 ? x0 : x0 + 4), oy + by - 1, kBlade);
+        }
     }
 
     const int lr = top + ClawRow(p.left);
@@ -797,6 +840,20 @@ void Canvas::DrawCrab(const Pose& p, int ox, int oy)
             tp(17, y, kMetal);
         }
         break;
+    case Tool::Dryer: {
+        const char* dryer[4] = {"MPPPPK", "MPPPPK", "...PP.", "...PP."};
+        for (int j = 0; j < 4; ++j) {
+            for (int i = 0; i < 6; ++i) {
+                switch (dryer[j][i]) {
+                case 'P': tp(16 + i, r + j, kPartyA); break;
+                case 'M': tp(16 + i, r + j, kMetal); break;
+                case 'K': tp(16 + i, r + j, kGunBlack); break;
+                default: break;
+                }
+            }
+        }
+        break;
+    }
     case Tool::None:
         break;
     }
@@ -1093,6 +1150,7 @@ const TextGlyph kFont[] = {
     {'D', {"XX.", "X.X", "X.X", "X.X", "XX."}},
     {'P', {"XX.", "X.X", "XX.", "X..", "X.."}},
     {'Y', {"X.X", "X.X", ".X.", ".X.", ".X."}},
+    {'R', {"XX.", "X.X", "XX.", "X.X", "X.X"}},
 };
 
 const TextGlyph* FindText(char c)
@@ -1944,4 +2002,193 @@ void Canvas::DrawDemon(int cx, int y, int alpha)
     Put(cx + 5, y - 1, kFlameRed, a);
     Put(cx - 6, y - 2, kFlameRed, a);
     Put(cx + 6, y - 2, kFlameRed, a);
+}
+
+void Canvas::DrawDuck(int x, int bottom, int dir, bool quack)
+{
+    constexpr uint32_t kDuck = 0xFFD23F;
+    constexpr uint32_t kDuckShade = 0xE0A800;
+    constexpr uint32_t kBeak = 0xF08A24;
+    const char* closed[6] = {"...YY..", "...YKOO", "Y..YY..", "YYYYYY.", "YSYYYY.", ".SSSS.."};
+    const char* open[6] = {"...YY.O", "...YKO.", "Y..YYOO", "YYYYYY.", "YSYYYY.", ".SSSS.."};
+    const char* const* rows = quack ? open : closed;
+    const int top = bottom - 5;
+    for (int j = 0; j < 6; ++j) {
+        for (int i = 0; i < 7; ++i) {
+            const int px = dir >= 0 ? x + i : x + 6 - i;
+            switch (rows[j][i]) {
+            case 'Y': Put(px, top + j, kDuck); break;
+            case 'S': Put(px, top + j, kDuckShade); break;
+            case 'O': Put(px, top + j, kBeak); break;
+            case 'K': Put(px, top + j, kInk); break;
+            default: break;
+            }
+        }
+    }
+}
+
+void Canvas::DrawPlate(int x, int y)
+{
+    constexpr uint32_t kRim = 0x9FC4E8;
+    constexpr uint32_t kUnder = 0xC8C8C8;
+    Put(x, y, kRim);
+    Put(x + 6, y, kRim);
+    for (int i = 1; i <= 5; ++i) {
+        Put(x + i, y, kPaper);
+        Put(x + i, y + 1, kUnder);
+    }
+}
+
+void Canvas::DrawPlates(int x, int bottom, int count, int lean)
+{
+    for (int k = 0; k < count; ++k) {
+        const int shift = count > 1 ? (lean * k * k) / ((count - 1) * (count - 1)) : 0;
+        DrawPlate(x + shift, bottom - 1 - 2 * k);
+    }
+}
+
+void Canvas::DrawBulb(int cx, int top)
+{
+    const char* bulb[6] = {".YYY.", "YYWYY", "YYYYY", ".YYY.", ".GGG.", "..G.."};
+    for (int j = 0; j < 6; ++j) {
+        for (int i = 0; i < 5; ++i) {
+            switch (bulb[j][i]) {
+            case 'Y': Put(cx - 2 + i, top + j, kHatYellowLight); break;
+            case 'W': Put(cx - 2 + i, top + j, kPaper); break;
+            case 'G': Put(cx - 2 + i, top + j, kMetal); break;
+            default: break;
+            }
+        }
+    }
+    Put(cx, top - 2, kHatYellow);
+    Put(cx - 4, top - 1, kHatYellow);
+    Put(cx + 4, top - 1, kHatYellow);
+    Put(cx - 5, top + 2, kHatYellow);
+    Put(cx + 5, top + 2, kHatYellow);
+}
+
+void Canvas::DrawMug(int x, int bottom, int dir, bool tipped)
+{
+    auto px = [&](int i) { return dir >= 0 ? x + i : x + 5 - i; };
+    if (!tipped) {
+        for (int i = 0; i <= 3; ++i) {
+            Put(px(i), bottom - 3, kMugRim);
+            for (int y = bottom - 2; y <= bottom; ++y) {
+                Put(px(i), y, kMug);
+            }
+        }
+        Put(px(1), bottom - 1, kPaper);
+        Put(px(4), bottom - 2, kMug);
+        Put(px(5), bottom - 2, kMug);
+        Put(px(5), bottom - 1, kMug);
+        Put(px(5), bottom, kMug);
+        Put(px(4), bottom, kMug);
+        return;
+    }
+    constexpr uint32_t kCoffee = 0x6B3E1F;
+    for (int y = bottom - 2; y <= bottom; ++y) {
+        Put(px(1), y, kMugRim);
+        for (int i = 2; i <= 5; ++i) {
+            Put(px(i), y, kMug);
+        }
+    }
+    Put(px(1), bottom - 1, kCoffee);
+    Put(px(3), bottom - 1, kPaper);
+    Put(px(3), bottom - 3, kMug);
+    Put(px(3), bottom - 4, kMug);
+    Put(px(4), bottom - 4, kMug);
+    Put(px(5), bottom - 4, kMug);
+    Put(px(5), bottom - 3, kMug);
+    for (int i = -4; i <= 0; ++i) {
+        Put(px(i), bottom, kCoffee);
+    }
+}
+
+void Canvas::DrawSheet(int x, int top, uint32_t ink, int seed)
+{
+    constexpr uint32_t kEdge = 0xC8C8C8;
+    for (int j = 0; j < 8; ++j) {
+        for (int i = 0; i < 6; ++i) {
+            const bool edge = i == 0 || i == 5 || j == 0 || j == 7;
+            Put(x + i, top + j, edge ? kEdge : kPaper);
+        }
+    }
+    for (int j = 0; j < 3; ++j) {
+        const int len = 1 + (seed * 7 + j * 5) % 3;
+        for (int i = 0; i < len; ++i) {
+            Put(x + 1 + i + (j == 1 ? 1 : 0), top + 2 + 2 * j, ink);
+        }
+    }
+}
+
+void Canvas::DrawTape(int x, int top, int height)
+{
+    constexpr uint32_t kTape = 0xE8D9A8;
+    for (int y = top; y < top + height; ++y) {
+        Put(x, y, kTape, 230);
+        Put(x + 1, y, kTape, 230);
+    }
+}
+
+void Canvas::DrawSnowman(int cx, int bottom, int stage, bool wave, int face)
+{
+    auto ball = [&](int cy, int r) {
+        for (int dy = -r; dy <= r; ++dy) {
+            for (int dx = -r; dx <= r; ++dx) {
+                const int d = dx * dx + dy * dy;
+                if (d > r * r + r) {
+                    continue;
+                }
+                const bool rim = d > (r - 1) * (r - 1) + (r - 1) && dx + dy > 0;
+                Put(cx + dx, cy + dy, rim ? kSnowShade : kSnowBall);
+            }
+        }
+    };
+    if (stage <= 0) {
+        return;
+    }
+    const int baseR = std::min(stage + 1, 5);
+    ball(bottom - baseR, baseR);
+    if (stage >= 5) {
+        ball(bottom - 13, 4);
+    }
+    if (stage >= 6) {
+        ball(bottom - 19, 3);
+    }
+    if (stage >= 7) {
+        Put(cx - 1, bottom - 20, kInk);
+        Put(cx + 1, bottom - 20, kInk);
+        Put(cx, bottom - 19, kFlameOrange);
+        Put(cx + face, bottom - 19, kFlameOrange);
+        Put(cx, bottom - 14, kInk);
+        Put(cx, bottom - 11, kInk);
+    }
+    if (stage >= 8) {
+        const int f = face < 0 ? -1 : 1;
+        DrawLine(cx - 4 * f, bottom - 13, cx - 7 * f, bottom - 16, kWoodDark);
+        Put(cx - 7 * f, bottom - 17, kWoodDark);
+        if (wave) {
+            DrawLine(cx + 4 * f, bottom - 14, cx + 6 * f, bottom - 19, kWoodDark);
+            Put(cx + 7 * f, bottom - 19, kWoodDark);
+        } else {
+            DrawLine(cx + 4 * f, bottom - 13, cx + 7 * f, bottom - 16, kWoodDark);
+            Put(cx + 7 * f, bottom - 17, kWoodDark);
+        }
+        for (int x = cx - 2; x <= cx + 2; ++x) {
+            Put(x, bottom - 16, kScarfRed);
+        }
+        Put(cx - 2 * f, bottom - 15, kScarfRed);
+        Put(cx - 2 * f, bottom - 14, kScarfRed);
+    }
+    if (stage >= 9) {
+        for (int x = cx - 3; x <= cx + 3; ++x) {
+            Put(x, bottom - 23, kTopHat);
+        }
+        for (int y = bottom - 27; y <= bottom - 24; ++y) {
+            for (int x = cx - 2; x <= cx + 2; ++x) {
+                Put(x, y, y == bottom - 24 ? kTopHatBand : kTopHat);
+            }
+            Put(cx - 1, y, y == bottom - 24 ? kTopHatBand : kTopHatLight);
+        }
+    }
 }

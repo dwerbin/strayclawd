@@ -8,9 +8,9 @@ enum class Eyes { Open, Closed, Happy, Surprised, Dizzy, Sly, None };
 enum class Claw { High, Up, Mid, Down };
 enum class Legs { Stand, LiftLeft, LiftRight, Spread };
 enum class Body { Normal, Crouch, Squash };
-enum class Hat { None, HardHat, Beret, TopHat, Toque, Nightcap, Santa, Witch, Party, Wizard, Headband };
+enum class Hat { None, HardHat, Beret, TopHat, Toque, Nightcap, Santa, Witch, Party, Wizard, Headband, Beanie };
 enum class Tool { None, Hammer, Brush, Wand, Pan, Rod, Mug, Can, Umbrella, Staff, Duster, Broom, Saber, Wrench, PortalGun,
-                  Paddle, Phone, Pillow, Sandwich, Guitar, Mic };
+                  Paddle, Phone, Pillow, Sandwich, Guitar, Mic, Dryer };
 
 constexpr int kNoBarbell = -99;
 
@@ -37,6 +37,7 @@ struct Pose {
     int book = -1;
     int barbell = kNoBarbell;
     bool skate = false;
+    bool iceSkates = false;
     bool roundGlasses = false;
     bool scar = false;
     bool scarf = false;
@@ -88,6 +89,14 @@ public:
     void DrawBoard(int cx, int bottom, int notes);
     void DrawDrums(int cx, int bottom, int hit);
     void DrawDemon(int cx, int y, int alpha);
+    void DrawDuck(int x, int bottom, int dir, bool quack);
+    void DrawPlates(int x, int bottom, int count, int lean);
+    void DrawPlate(int x, int y);
+    void DrawBulb(int cx, int top);
+    void DrawMug(int x, int bottom, int dir, bool tipped);
+    void DrawSheet(int x, int top, uint32_t ink, int seed);
+    void DrawTape(int x, int top, int height);
+    void DrawSnowman(int cx, int bottom, int stage, bool wave, int face);
     void DrawText(const char* text, int x, int y, uint32_t rgb, int visible = 1000);
     void DrawBigText(const char* text, int cx, int y, uint32_t fill, uint32_t outline, int alpha = 255);
     static int TextWidth(const char* text);

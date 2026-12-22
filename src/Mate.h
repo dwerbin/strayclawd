@@ -31,7 +31,7 @@ private:
     enum class Act { Sit, Typing, Walk, Wave, Look, Dance, Sleep, Think, Sneeze, React,
                      Build, Paint, Magic, Cook, Stare, Dizzy,
                      Fish, Read, Juggle, Water, Fitness, Skate, Umbrella, Coffee, Yawn, Chase,
-                     Wizard, GreyWizard, Rocket, Dust, Sweep, Yoga, Portal, Climb, Duo };
+                     Wizard, GreyWizard, Rocket, Dust, Sweep, Yoga, Portal, Climb, Duck, Stack, Spill, Merge, IceSkate, Snowman, Duo };
     enum class Duo { Look, Wave, Talk, Juggle, Cook, Rocket, Bomb, Toast, Scheme, Saber, Boost, Dance, Pray, HighFive,
                      Tug, Pong, Rps, Selfie, Pair, Pillow, Leapfrog, Mirror, Picnic, Chess, Seesaw, Deploy,
                      Pyramid, Band, Standup, Ritual, Review, Conga };
@@ -106,10 +106,19 @@ private:
     void StepChase(double dt);
     void StepPortal(double dt);
     void StepClimb(double dt);
+    void StepDuck(double dt);
+    void StepStack(double dt);
+    void StepSpill(double dt);
+    void StepMerge(double dt);
+    void StepIceSkate(double dt);
+    void StepSnowman(double dt);
+    void TypeFast(double dt);
+    void RenderDev(int ox, int oy, bool front);
     bool FindPortalTarget();
     bool FindClimbTarget();
     void MoveToWindow(double screenX);
     void TestAnimation(int id);
+    void PickOutfit();
     void ApplySeason(double dt);
     static bool IsCrab(HWND hwnd);
     bool PeerFoot(HWND peer, double* x, double* y) const;
@@ -258,6 +267,11 @@ private:
     int bobberY_ = -1;
     int catchKind_ = 0;
     double seasonT_ = 0.0;
+    Hat outfit_ = Hat::None;
+    bool snowing_ = false;
+    int snowman_ = 0;
+    bool snowmanWave_ = false;
+    int snowCarry_ = 0;
 
     static Mate* hookOwner_;
     HHOOK keyHook_ = nullptr;
@@ -344,5 +358,19 @@ private:
     double portalFarY_ = 0.0;
     double portalFarOpen_ = 0.0;
     int portalFarKind_ = 0;
+    int duckDir_ = 0;
+    int duckBob_ = 0;
+    bool duckQuack_ = false;
+    int plates_ = 0;
+    int plateLean_ = 0;
+    int flyPlateX_ = -1;
+    int flyPlateY_ = 0;
+    bool bulb_ = false;
+    int mug_ = 0;
+    int spill_ = 0;
+    int sheetGap_ = -1;
+    int sheetY_ = 0;
+    bool taped_ = false;
+    const char* devSpeech_ = nullptr;
     Canvas propCanvas_;
 };

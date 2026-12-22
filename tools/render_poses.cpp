@@ -93,6 +93,18 @@ void Rain(Canvas& c, bool skipCrab)
     }
 }
 
+void Snow(Canvas& c)
+{
+    unsigned seed = 11;
+    for (int i = 0; i < 14; ++i) {
+        seed = seed * 1103515245u + 12345u;
+        const int x = 2 + static_cast<int>((seed >> 8) % (kW - 4));
+        seed = seed * 1103515245u + 12345u;
+        const int y = 8 + static_cast<int>((seed >> 8) % (kFeetRow - 22));
+        c.DrawGlyph('p', x, y, kWhite, 200);
+    }
+}
+
 void Mat(Canvas& c)
 {
     const int x0 = kCrabX - 3;
@@ -479,6 +491,119 @@ std::vector<Scene> Scenes()
             c.DrawGlyph('~', kCrabX + 17, kCrabY - 6, kSteam, 170);
             c.DrawGlyph('~', kCrabX + 18, kCrabY - 12, kSteam, 110);
         };
+    }
+    {
+        Scene& sc = add("rubber_duck");
+        sc.pose.lookX = 1;
+        sc.pose.mouth = true;
+        sc.pose.right = Claw::Up;
+        sc.back = [](Canvas& c, int, int) { c.DrawDuck(kCrabX + 19, kFeetRow - 1, -1, false); };
+        sc.front = [](Canvas& c, int ox, int oy) { c.DrawBubble(ox + 9, oy - 11, 3); };
+    }
+    {
+        Scene& sc = add("rubber_duck_idea");
+        sc.pose.left = Claw::High;
+        sc.pose.right = Claw::High;
+        sc.pose.eyes = Eyes::Happy;
+        sc.back = [](Canvas& c, int, int) { c.DrawDuck(kCrabX + 19, kFeetRow - 1, -1, false); };
+        sc.front = [](Canvas& c, int ox, int oy) { c.DrawBulb(ox + 8, oy - 12); };
+    }
+    {
+        Scene& sc = add("stack_overflow");
+        sc.pose.lookX = 1;
+        sc.pose.lookY = -1;
+        sc.pose.eyes = Eyes::Surprised;
+        sc.pose.left = Claw::High;
+        sc.pose.right = Claw::High;
+        sc.back = [](Canvas& c, int, int) { c.DrawPlates(kCrabX + 18, kFeetRow - 1, 12, 3); };
+    }
+    {
+        Scene& sc = add("coffee_spill");
+        sc.pose.keyboard = true;
+        sc.pose.pressedKey = 9;
+        sc.pose.eyes = Eyes::Surprised;
+        sc.pose.left = Claw::High;
+        sc.pose.right = Claw::High;
+        sc.back = [](Canvas& c, int, int) { c.DrawMug(kCrabX + 17, kFeetRow - 1, 1, true); };
+        sc.front = [](Canvas& c, int ox, int oy) {
+            for (int k = 0; k < 6; ++k) {
+                c.Put(ox + 14 - k, oy + 8, 0x6B3E1F);
+            }
+            c.DrawGlyph('*', ox - 3, oy + 3, kBang, 255);
+            c.DrawGlyph('*', ox + 1, oy - 2, kBang, 220);
+            c.DrawSpeech(ox + 8, oy - 1, "OOPS", 1000);
+        };
+    }
+    {
+        Scene& sc = add("hair_dryer");
+        sc.pose.keyboard = true;
+        sc.pose.tool = Tool::Dryer;
+        sc.pose.toolSide = -1;
+        sc.pose.eyes = Eyes::Closed;
+        sc.pose.lookY = 1;
+        sc.back = [](Canvas& c, int, int) { c.DrawMug(kCrabX + 17, kFeetRow - 1, 1, false); };
+        sc.front = [](Canvas& c, int ox, int oy) {
+            c.DrawGlyph('~', ox + 1, oy + 3, kSteam, 160);
+            c.DrawGlyph('~', ox + 6, oy + 1, kSteam, 120);
+            c.DrawGlyph('~', ox + 10, oy + 2, kSteam, 90);
+        };
+    }
+    {
+        Scene& sc = add("merge_conflict");
+        sc.pose.left = Claw::Up;
+        sc.pose.right = Claw::Up;
+        sc.pose.lookX = -1;
+        sc.front = [](Canvas& c, int ox, int oy) {
+            c.DrawSheet(ox - 8, oy + 1, 0x5DBB4A, 1);
+            c.DrawSheet(ox + 18, oy + 1, kTomato, 2);
+            c.DrawGlyph('<', ox - 6, oy - 7, 0x5DBB4A, 255);
+            c.DrawGlyph('>', ox + 19, oy - 7, kTomato, 255);
+        };
+    }
+    {
+        Scene& sc = add("merged");
+        sc.pose.left = Claw::High;
+        sc.pose.right = Claw::High;
+        sc.pose.eyes = Eyes::Happy;
+        sc.front = [](Canvas& c, int ox, int oy) {
+            c.DrawSheet(ox + 2, oy - 6, 0x5DBB4A, 1);
+            c.DrawSheet(ox + 8, oy - 5, kTomato, 2);
+            c.DrawTape(ox + 7, oy - 6, 9);
+            c.DrawSpeech(ox + 8, oy - 7, "MERGED", 1000);
+        };
+    }
+    {
+        Scene& sc = add("winter_beanie");
+        sc.pose.hat = Hat::Beanie;
+        sc.pose.lookX = 1;
+        sc.front = [](Canvas& c, int, int) { Snow(c); };
+    }
+    {
+        Scene& sc = add("ice_skating");
+        sc.pose.hat = Hat::Beanie;
+        sc.pose.iceSkates = true;
+        sc.pose.legs = Legs::LiftLeft;
+        sc.pose.left = Claw::Up;
+        sc.pose.right = Claw::Up;
+        sc.pose.lookX = 1;
+        sc.pose.eyes = Eyes::Happy;
+        sc.dy = -1;
+        sc.front = [](Canvas& c, int ox, int oy) {
+            Snow(c);
+            c.DrawGlyph('p', ox - 2, oy + 9, kWhite, 220);
+            c.DrawGlyph('p', ox - 4, oy + 8, kWhite, 160);
+            c.DrawGlyph('p', ox - 6, oy + 9, kWhite, 110);
+        };
+    }
+    {
+        Scene& sc = add("snowman");
+        sc.pose.hat = Hat::Beanie;
+        sc.pose.lookX = 1;
+        sc.pose.eyes = Eyes::Happy;
+        sc.pose.right = Claw::High;
+        sc.dx = -8;
+        sc.back = [](Canvas& c, int, int) { c.DrawSnowman(kCrabX + 19, kFeetRow - 1, 9, true, -1); };
+        sc.front = [](Canvas& c, int, int) { Snow(c); };
     }
     {
         Scene& sc = add("parachute");

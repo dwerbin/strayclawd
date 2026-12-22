@@ -58,6 +58,11 @@ constexpr double kPi = 3.14159265358979323846;
 
 constexpr char kCodeGlyphs[] = "{};<>/=01";
 
+bool IsWinter(const SYSTEMTIME& now)
+{
+    return now.wMonth == 12 || now.wMonth <= 2;
+}
+
 double Smooth(double t)
 {
     t = std::clamp(t, 0.0, 1.0);
@@ -159,33 +164,43 @@ void Mate::CheckTyping()
     }
 }
 
-void Mate::ApplySeason(double dt)
+void Mate::PickOutfit()
 {
     SYSTEMTIME now{};
     GetLocalTime(&now);
     const unsigned long mmdd = now.wMonth * 100ul + now.wDay;
     const bool party = mmdd == 101 || (settings_.partyDate != 0 && settings_.partyDate == mmdd);
-    const bool christmas = now.wMonth == 12;
+    const bool santa = now.wMonth == 12 && now.wDay >= 10 && now.wDay <= 26;
     const bool halloween = now.wMonth == 10 && now.wDay >= 24;
-    if (pose_.hat == Hat::None && state_ != State::Peek && state_ != State::SidePeek) {
-        if (party) {
-            pose_.hat = Hat::Party;
-        } else if (christmas) {
-            pose_.hat = Hat::Santa;
-            pose_.beard = true;
-        } else if (halloween) {
-            pose_.hat = Hat::Witch;
-        }
+    const bool winter = IsWinter(now);
+    outfit_ = Hat::None;
+    snowing_ = winter && Rnd() < 0.5;
+    if (party && Rnd() < 0.6) {
+        outfit_ = Hat::Party;
+    } else if (santa && Rnd() < (now.wDay == 24 || now.wDay == 25 ? 0.4 : 0.2)) {
+        outfit_ = Hat::Santa;
+    } else if (winter && Rnd() < 0.35) {
+        outfit_ = Hat::Beanie;
+    } else if (halloween && Rnd() < 0.35) {
+        outfit_ = Hat::Witch;
+    }
+}
+
+void Mate::ApplySeason(double dt)
+{
+    if (pose_.hat == Hat::None && outfit_ != Hat::None && state_ != State::Peek && state_ != State::SidePeek) {
+        pose_.hat = outfit_;
+        pose_.beard = outfit_ == Hat::Santa;
     }
     seasonT_ -= dt;
     if (seasonT_ > 0.0) {
         return;
     }
-    if (party) {
+    if (outfit_ == Hat::Party) {
         seasonT_ = 0.3;
         static const uint32_t kConfetti[4] = {0xE86FB0, 0x4FC3E8, 0xF2C14E, 0x5DBB4A};
         Spawn('p', RndI(2, kCanvasW - 3), RndI(0, 8), Rnd(-6.0, 6.0), Rnd(8.0, 14.0), 3.0, kConfetti[RndI(0, 3)]);
-    } else if (christmas) {
+    } else if (snowing_ || (state_ == State::Active && (act_ == Act::IceSkate || act_ == Act::Snowman))) {
         seasonT_ = 0.45;
         Spawn('p', RndI(2, kCanvasW - 3), RndI(0, 6), Rnd(-3.0, 3.0), Rnd(5.0, 9.0), 4.5, kSnow, 0.0, 0.9);
     } else {
@@ -555,6 +570,7 @@ void Mate::Appear(bool allowSide)
     hop_ = 0.0;
     hopV_ = 0.0;
     fastRetreat_ = false;
+    PickOutfit();
     if (allowSide && Rnd() * 100.0 < settings_.Weight(kAnimParachute)) {
         StartParachute();
         return;
@@ -884,6 +900,7 @@ void Mate::NextActivity()
     const bool night = hour >= 21 || hour < 6;
     const bool evening = hour >= 18 || hour < 6 || (hour >= 13 && hour < 15);
     const bool morning = hour >= 6 && hour < 11;
+    const bool winter = IsWinter(now);
     const Settings& c = settings_;
     const Weight kTable[] = {
         {Act::Typing, c.Weight(kAnimTyping)}, {Act::Walk, c.Weight(kAnimWalk)}, {Act::Wave, c.Weight(kAnimWave)},
@@ -899,6 +916,9 @@ void Mate::NextActivity()
         {Act::Skate, c.Weight(kAnimSkate)}, {Act::Umbrella, c.Weight(kAnimUmbrella)},
         {Act::Coffee, morning ? c.Weight(kAnimCoffee) : 0}, {Act::Yawn, evening ? c.Weight(kAnimYawn) : 0},
         {Act::Portal, c.Weight(kAnimPortal)}, {Act::Climb, c.Weight(kAnimClimb)},
+        {Act::Duck, c.Weight(kAnimDuck)}, {Act::Stack, c.Weight(kAnimStack)},
+        {Act::Spill, c.Weight(kAnimSpill)}, {Act::Merge, c.Weight(kAnimMerge)},
+        {Act::IceSkate, winter ? c.Weight(kAnimIceSkate) : 0}, {Act::Snowman, winter ? c.Weight(kAnimSnowman) : 0},
     };
     int total = 0;
     for (const Weight& w : kTable) {
@@ -1030,6 +1050,27 @@ void Mate::BeginAct(Act a)
     case Act::Yawn: actDur_ = 3.5; break;
     case Act::Chase: actDur_ = 6.0; break;
     case Act::Duo: actDur_ = 1.0; break;
+    case Act::Duck:
+        actDur_ = 8.6;
+        propSide_ = SideWithRoom();
+        break;
+    case Act::Stack:
+        actDur_ = 9.0;
+        propSide_ = SideWithRoom();
+        break;
+    case Act::Spill:
+        actDur_ = 9.0;
+        propSide_ = SideWithRoom();
+        break;
+    case Act::Merge: actDur_ = 8.6; break;
+    case Act::IceSkate:
+        actDur_ = 9.0;
+        dir_ = SideWithRoom();
+        break;
+    case Act::Snowman:
+        actDur_ = 11.0;
+        propSide_ = SideWithRoom();
+        break;
     case Act::Portal:
     case Act::Climb: {
         const bool ok = a == Act::Portal ? FindPortalTarget() : FindClimbTarget();
@@ -1240,6 +1281,21 @@ void Mate::Tick(double dt)
     rpsSign_ = -1;
     bugIcon_ = 0;
     ownProp_ = 0;
+    duckDir_ = 0;
+    duckBob_ = 0;
+    duckQuack_ = false;
+    plates_ = 0;
+    plateLean_ = 0;
+    flyPlateX_ = -1;
+    bulb_ = false;
+    mug_ = 0;
+    spill_ = 0;
+    sheetGap_ = -1;
+    taped_ = false;
+    devSpeech_ = nullptr;
+    snowman_ = 0;
+    snowmanWave_ = false;
+    snowCarry_ = 0;
     keyRate_ *= std::exp(-dt);
     if (state_ == State::Active) {
         CheckTyping();
@@ -1865,6 +1921,12 @@ void Mate::StepActivity(double dt)
     case Act::Cook: StepCook(dt); break;
     case Act::Portal: StepPortal(dt); break;
     case Act::Climb: StepClimb(dt); break;
+    case Act::Duck: StepDuck(dt); break;
+    case Act::Stack: StepStack(dt); break;
+    case Act::Spill: StepSpill(dt); break;
+    case Act::Merge: StepMerge(dt); break;
+    case Act::IceSkate: StepIceSkate(dt); break;
+    case Act::Snowman: StepSnowman(dt); break;
 
     case Act::Stare: {
         pose_.lookX = std::abs(dx) > 8.0 * s ? Sign(dx) : 0;
@@ -3082,6 +3144,561 @@ void Mate::StepChase(double dt)
     }
 }
 
+void Mate::TypeFast(double dt)
+{
+    pose_.keyboard = true;
+    pose_.lookY = 1;
+    timerA_ -= dt;
+    if (timerA_ <= 0.0) {
+        timerA_ = Rnd(0.06, 0.12);
+        actFlag_ = RndI(0, 1);
+        pressedKey_ = actFlag_ == 0 ? RndI(2, 7) : RndI(8, 13);
+        if (Rnd() < 0.5) {
+            const char ch = kCodeGlyphs[RndI(0, static_cast<int>(sizeof(kCodeGlyphs)) - 2)];
+            Spawn(ch, kCrabX + pressedKey_ - 1, kCrabY - 6, Rnd(-4.0, 4.0), Rnd(-15.0, -9.0), Rnd(0.8, 1.3), kCode);
+        }
+    }
+    const bool down = timerA_ > 0.03;
+    pose_.left = (actFlag_ == 0 && down) ? Claw::Down : Claw::Mid;
+    pose_.right = (actFlag_ == 1 && down) ? Claw::Down : Claw::Mid;
+    pose_.pressedKey = down ? pressedKey_ : -1;
+}
+
+void Mate::StepDuck(double dt)
+{
+    const double t = actT_;
+    const int side = propSide_;
+    const int duckX = side > 0 ? kCrabX + 19 : kCrabX - 10;
+    if (phase_ == 0) {
+        phase_ = 1;
+        Puff(duckX + 3, kFeetRow - 4, 4, kWhite);
+    }
+    if (t < 0.2) {
+        return;
+    }
+    duckDir_ = -side;
+    if (t > actDur_ - 0.4) {
+        if (phase_ < 5) {
+            phase_ = 5;
+            Puff(duckX + 3, kFeetRow - 4, 4, kWhite);
+        }
+        duckDir_ = 0;
+        pose_.eyes = Eyes::Happy;
+        return;
+    }
+    if (t < 4.4) {
+        pose_.lookX = side;
+        bubble_ = 1 + static_cast<int>(t / 0.4) % 3;
+        Claw& arm = side > 0 ? pose_.right : pose_.left;
+        arm = static_cast<int>(t / 0.35) % 2 ? Claw::Up : Claw::Mid;
+        pose_.mouth = static_cast<int>(t / 0.2) % 2 == 0;
+        duckBob_ = std::fmod(t, 1.4) < 0.15 ? 1 : 0;
+        return;
+    }
+    if (t < 5.0) {
+        pose_.lookX = side;
+        duckQuack_ = t < 4.75;
+        if (phase_ == 1) {
+            phase_ = 2;
+            Spawn('~', side > 0 ? duckX - 3 : duckX + 7, kFeetRow - 7, -side * 5.0, -5.0, 0.7, kWhite);
+        }
+        if (t > 4.7) {
+            pose_.eyes = Eyes::Surprised;
+        }
+        return;
+    }
+    if (t < 5.9) {
+        bulb_ = true;
+        pose_.left = Claw::High;
+        pose_.right = Claw::High;
+        pose_.eyes = Eyes::Happy;
+        if (phase_ == 2) {
+            phase_ = 3;
+            hopV_ = 40.0;
+        }
+        return;
+    }
+    if (t < 7.8) {
+        TypeFast(dt);
+        duckBob_ = static_cast<int>(t / 0.3) % 2;
+        return;
+    }
+    pose_.lookX = side;
+    pose_.eyes = Eyes::Happy;
+    if (phase_ == 3) {
+        phase_ = 4;
+        Spawn('h', duckX + 1, kFeetRow - 13, 0.0, -9.0, 1.0, kHeart);
+    }
+}
+
+void Mate::StepStack(double dt)
+{
+    (void)dt;
+    constexpr int kMaxPlates = 12;
+    constexpr double kCycle = 0.45;
+    const double t = actT_;
+    const int side = propSide_;
+    const int x0 = side > 0 ? kCrabX + 18 : kCrabX - 9;
+    if (phase_ == 0) {
+        phase_ = 1;
+        Puff(x0 + 3, kFeetRow - 3, 3, kWhite);
+    }
+    if (t < 0.4) {
+        pose_.lookX = side;
+        return;
+    }
+    if (t < 0.4 + kMaxPlates * kCycle) {
+        const int k = static_cast<int>((t - 0.4) / kCycle);
+        const double f = std::fmod(t - 0.4, kCycle) / kCycle;
+        plates_ = std::min(k, kMaxPlates);
+        plateLean_ = plates_ >= 6 ? static_cast<int>(std::lround(std::sin(t * 6.0) * (plates_ - 5) * 0.5)) : 0;
+        const double sx = kCrabX + 8 + side * 9 - 3;
+        const double sy = kCrabY - 2;
+        const double ex = x0 + plateLean_;
+        const double ey = kFeetRow - 2 - 2 * plates_;
+        if (f < 0.6) {
+            const double q = f / 0.6;
+            flyPlateX_ = static_cast<int>(std::lround(Lerp(sx, ex, q)));
+            flyPlateY_ = static_cast<int>(std::lround(Lerp(sy, ey, q) - 6.0 * std::sin(kPi * q)));
+        }
+        Claw& arm = side > 0 ? pose_.right : pose_.left;
+        arm = f < 0.3 ? Claw::High : Claw::Mid;
+        pose_.lookX = side;
+        pose_.lookY = plates_ >= 6 ? -1 : 0;
+        pose_.eyes = plates_ >= 9 ? Eyes::Surprised : Eyes::Open;
+        return;
+    }
+    const double crash = 0.4 + kMaxPlates * kCycle + 0.7;
+    if (t < crash) {
+        plates_ = kMaxPlates;
+        plateLean_ = static_cast<int>(std::lround(std::sin(t * 14.0) * 3.0));
+        pose_.left = Claw::High;
+        pose_.right = Claw::High;
+        pose_.eyes = Eyes::Surprised;
+        pose_.lookX = side;
+        pose_.lookY = -1;
+        shake_ = (static_cast<int>(t / 0.06) % 2) ? 1 : -1;
+        return;
+    }
+    if (phase_ == 1) {
+        phase_ = 2;
+        for (int i = 0; i < kMaxPlates; ++i) {
+            Spawn('w', x0 + 1 + RndI(-1, 1), kFeetRow - 2 - 2 * i, side * Rnd(4.0, 26.0) + Rnd(-6.0, 6.0),
+                  Rnd(-28.0, -6.0), Rnd(1.0, 1.6), kWhite, 120.0);
+        }
+        for (int i = 0; i < 5; ++i) {
+            Spawn('*', x0 + RndI(0, 6), kFeetRow - 4 - RndI(0, 8), Rnd(-12.0, 12.0), Rnd(-14.0, -4.0), 0.6, kBang);
+        }
+        hopV_ = 30.0;
+    }
+    if (t < crash + 1.4) {
+        stars_ = true;
+        pose_.eyes = Eyes::Dizzy;
+        pose_.frame = static_cast<int>(t / 0.07);
+        pose_.body = t < crash + 0.3 ? Body::Squash : Body::Normal;
+        return;
+    }
+    pose_.left = Claw::Up;
+    pose_.right = Claw::Up;
+    pose_.eyes = Eyes::Happy;
+    if (phase_ == 2) {
+        phase_ = 3;
+        Spawn('d', kCrabX + (side > 0 ? -1 : 14), kCrabY - 3, -side * 3.0, 6.0, 0.6, kDrop);
+    }
+}
+
+void Mate::StepSpill(double dt)
+{
+    constexpr uint32_t kCoffeeDrop = 0x6B3E1F;
+    const double t = actT_;
+    const int side = propSide_;
+    const int mugX = side > 0 ? kCrabX + 17 : kCrabX - 7;
+    if (t < 1.2) {
+        pose_.tool = Tool::Mug;
+        pose_.toolSide = side;
+        Claw& arm = side > 0 ? pose_.right : pose_.left;
+        arm = t > 0.3 && t < 0.9 ? Claw::Up : Claw::Mid;
+        pose_.eyes = t > 0.3 && t < 0.9 ? Eyes::Closed : Eyes::Open;
+        return;
+    }
+    if (t < 3.4) {
+        mug_ = 1;
+        TypeFast(dt);
+        timerB_ -= dt;
+        if (timerB_ <= 0.0) {
+            timerB_ = 0.7;
+            Spawn('~', mugX + 1, kFeetRow - 7, Rnd(-2.0, 2.0), -7.0, 1.0, kSteam, 0.0, 0.6);
+        }
+        return;
+    }
+    pose_.keyboard = true;
+    if (t < 5.0) {
+        mug_ = 2;
+        spill_ = std::min(6, static_cast<int>((t - 3.4) / 0.08));
+        if (phase_ == 0) {
+            phase_ = 1;
+            Spawn('!', kCrabX + 6, kCrabY - 8, 0.0, -8.0, 0.8, kBang);
+            for (int i = 0; i < 5; ++i) {
+                Spawn('d', mugX + (side > 0 ? -1 : 5), kFeetRow - 3, -side * Rnd(8.0, 22.0), Rnd(-14.0, -4.0), 0.6,
+                      kCoffeeDrop, 120.0);
+            }
+        }
+        if (t > 3.6) {
+            timerA_ -= dt;
+            if (timerA_ <= 0.0) {
+                timerA_ = 0.1;
+                Spawn('*', kCrabX + RndI(1, 14), kCrabY + 5, Rnd(-10.0, 10.0), Rnd(-16.0, -6.0), 0.5, kBang);
+            }
+            pose_.pressedKey = RndI(2, 13);
+            devSpeech_ = t < 4.7 ? "OOPS" : nullptr;
+        }
+        pose_.eyes = Eyes::Surprised;
+        pose_.left = Claw::High;
+        pose_.right = Claw::High;
+        shake_ = (static_cast<int>(t / 0.05) % 2) ? 1 : -1;
+        return;
+    }
+    mug_ = 1;
+    if (t < 7.4) {
+        spill_ = std::max(0, 6 - static_cast<int>((t - 5.0) / 0.33));
+        pose_.tool = Tool::Dryer;
+        pose_.toolSide = -side;
+        pose_.eyes = Eyes::Closed;
+        pose_.lookY = 1;
+        timerA_ -= dt;
+        if (timerA_ <= 0.0) {
+            timerA_ = 0.12;
+            const double nx = side > 0 ? kCrabX - 2 : kCrabX + 17;
+            Spawn('~', nx, kCrabY + 4 + RndI(0, 1), side * Rnd(10.0, 16.0), Rnd(-1.0, 1.0), 0.8, kSteam, 0.0, 0.5);
+            if (spill_ > 0 && Rnd() < 0.5) {
+                Spawn('~', kCrabX + RndI(2, 13), kCrabY + 5, 0.0, -8.0, 0.9, kSteam, 0.0, 0.6);
+            }
+        }
+        return;
+    }
+    if (t < 8.0) {
+        const bool down = t > 7.6 && t < 7.8;
+        Claw& arm = side > 0 ? pose_.right : pose_.left;
+        arm = down ? Claw::Down : Claw::Mid;
+        pose_.pressedKey = down ? (side > 0 ? 10 : 5) : -1;
+        pose_.lookY = 1;
+        if (down && phase_ == 1) {
+            phase_ = 2;
+            Spawn('1', kCrabX + (side > 0 ? 9 : 4), kCrabY - 6, 0.0, -12.0, 1.0, kCode);
+        }
+        return;
+    }
+    pose_.keyboard = false;
+    pose_.left = Claw::High;
+    pose_.right = Claw::High;
+    pose_.eyes = Eyes::Happy;
+    if (phase_ == 2) {
+        phase_ = 3;
+        Spawn('h', kCrabX + 5, kCrabY - 9, 0.0, -9.0, 1.0, kHeart);
+    }
+}
+
+void Mate::StepIceSkate(double dt)
+{
+    const double t = actT_;
+    const double s = scale_;
+    pose_.iceSkates = true;
+    pose_.hat = outfit_ == Hat::None ? Hat::Beanie : outfit_;
+    pose_.beard = outfit_ == Hat::Santa;
+    pose_.eyes = Eyes::Happy;
+    lift_ = 1;
+    if (phase_ == 1) {
+        const double ct = t - timerA_;
+        static const int kLook[4] = {1, 0, -1, 0};
+        pose_.lookX = kLook[static_cast<int>(ct / 0.08) % 4];
+        pose_.left = Claw::High;
+        pose_.right = Claw::High;
+        pose_.legs = Legs::LiftRight;
+        if (ct > 1.2) {
+            phase_ = 2;
+            dir_ = -dir_;
+        }
+        return;
+    }
+    if (t > actDur_ - 0.8) {
+        pose_.left = Claw::Up;
+        pose_.right = Claw::Up;
+        if (phase_ != 3) {
+            phase_ = 3;
+            Spawn('*', kCrabX - 1, kCrabY - 4, -8.0, -8.0, 0.5, kWhite);
+            Spawn('*', kCrabX + 15, kCrabY - 4, 8.0, -8.0, 0.5, kWhite);
+        }
+        return;
+    }
+    const double w = surfRect_.right - surfRect_.left;
+    const double m = 10.0 * s;
+    const double stride = std::fmod(t, 0.9) / 0.9;
+    relX_ += 34.0 * s * (0.6 + 0.8 * (1.0 - stride)) * dt * dir_;
+    const bool wall = relX_ <= m || relX_ >= w - m;
+    relX_ = std::clamp(relX_, m, std::max(m, w - m));
+    const int k = static_cast<int>(t / 0.9);
+    pose_.lookX = dir_;
+    pose_.left = Claw::Up;
+    pose_.right = Claw::Up;
+    pose_.legs = stride < 0.55 ? (k % 2 ? Legs::LiftLeft : Legs::LiftRight) : Legs::Stand;
+    if (counter_ != k) {
+        counter_ = k;
+        const double bx = dir_ > 0 ? kCrabX + 1 : kCrabX + 14;
+        for (int i = 0; i < 3; ++i) {
+            Spawn('p', bx, kFeetRow - 1 - i % 2, -dir_ * Rnd(8.0, 16.0), Rnd(-6.0, -2.0), 0.5, kWhite, 20.0);
+        }
+    }
+    if (phase_ == 0 && (t > 3.6 || wall)) {
+        phase_ = 1;
+        timerA_ = t;
+        hopV_ = 30.0;
+        Spawn('*', kCrabX - 2, kCrabY - 2, -10.0, -6.0, 0.5, kWhite);
+        Spawn('*', kCrabX + 16, kCrabY - 2, 10.0, -6.0, 0.5, kWhite);
+    } else if (phase_ == 2 && wall && (dir_ > 0) == (relX_ >= w - m)) {
+        dir_ = -dir_;
+    }
+}
+
+void Mate::StepSnowman(double dt)
+{
+    (void)dt;
+    const double t = actT_;
+    const int side = propSide_;
+    const int cx = side > 0 ? kCrabX + 24 : kCrabX - 9;
+    Claw& arm = side > 0 ? pose_.right : pose_.left;
+    pose_.hat = outfit_ == Hat::None ? Hat::Beanie : outfit_;
+    pose_.beard = outfit_ == Hat::Santa;
+    pose_.lookX = side;
+    auto once = [&](int step) {
+        if (phase_ >= step) {
+            return false;
+        }
+        phase_ = step;
+        return true;
+    };
+    if (t < 0.4) {
+        return;
+    }
+    if (t < 3.0) {
+        const int stage = 1 + static_cast<int>((t - 0.4) / 0.65);
+        snowman_ = std::min(stage, 4);
+        pose_.lookY = 1;
+        arm = static_cast<int>(t / 0.15) % 2 ? Claw::Down : Claw::Mid;
+        if (once(snowman_)) {
+            Spawn('p', cx - side * 5, kFeetRow - 3, -side * 6.0, -8.0, 0.6, kWhite, 25.0);
+            Spawn('p', cx, kFeetRow - 2 * snowman_ - 2, Rnd(-5.0, 5.0), -9.0, 0.6, kWhite, 25.0);
+        }
+        return;
+    }
+    snowman_ = 4;
+    if (t < 3.8) {
+        snowCarry_ = 3;
+        pose_.left = Claw::High;
+        pose_.right = Claw::High;
+        pose_.lookX = 0;
+        pose_.lookY = -1;
+        return;
+    }
+    snowman_ = 5;
+    if (once(5)) {
+        Puff(cx, kFeetRow - 14, 4, kWhite);
+    }
+    if (t < 4.4) {
+        pose_.eyes = Eyes::Happy;
+        return;
+    }
+    if (t < 5.2) {
+        snowCarry_ = 2;
+        pose_.left = Claw::High;
+        pose_.right = Claw::High;
+        pose_.lookX = 0;
+        pose_.lookY = -1;
+        return;
+    }
+    snowman_ = 6;
+    if (once(6)) {
+        Puff(cx, kFeetRow - 20, 4, kWhite);
+    }
+    if (t < 6.2) {
+        arm = static_cast<int>(t / 0.2) % 2 ? Claw::Up : Claw::Mid;
+        if (t > 5.7) {
+            snowman_ = 7;
+        }
+        return;
+    }
+    snowman_ = 7;
+    if (t < 7.0) {
+        arm = static_cast<int>(t / 0.2) % 2 ? Claw::Up : Claw::Mid;
+        if (t > 6.6) {
+            snowman_ = 8;
+        }
+        return;
+    }
+    snowman_ = 8;
+    if (t < 7.6) {
+        arm = Claw::High;
+        if (t > 7.3) {
+            snowman_ = 9;
+            if (once(9)) {
+                Spawn('*', cx - 5, kFeetRow - 27, -6.0, -6.0, 0.5, kBang);
+                Spawn('*', cx + 3, kFeetRow - 28, 6.0, -6.0, 0.5, kBang);
+            }
+        }
+        return;
+    }
+    snowman_ = 9;
+    if (t < actDur_ - 0.6) {
+        pose_.eyes = Eyes::Happy;
+        const bool beat = static_cast<int>(t / 0.3) % 2 != 0;
+        arm = beat ? Claw::High : Claw::Up;
+        snowmanWave_ = !beat;
+        if (once(10)) {
+            Spawn('h', (kCrabX + 8 + cx) / 2 - 2, kFeetRow - 24, 0.0, -9.0, 1.2, kHeart);
+        }
+        return;
+    }
+    snowman_ = 0;
+    pose_.eyes = Eyes::Happy;
+    if (once(11)) {
+        Puff(cx, kFeetRow - 14, 6, kWhite);
+        Puff(cx, kFeetRow - 6, 5, kWhite);
+    }
+}
+
+void Mate::StepMerge(double dt)
+{
+    const double t = actT_;
+    if (phase_ == 0) {
+        phase_ = 1;
+        Puff(kCrabX - 5, kCrabY + 4, 3, kWhite);
+        Puff(kCrabX + 21, kCrabY + 4, 3, kWhite);
+    }
+    if (t < 0.3) {
+        return;
+    }
+    sheetGap_ = 10;
+    sheetY_ = 1;
+    pose_.left = Claw::Up;
+    pose_.right = Claw::Up;
+    if (t < 2.6) {
+        pose_.lookX = static_cast<int>((t - 0.3) / 0.55) % 2 ? 1 : -1;
+        if (counter_ == 0 && t > 0.8) {
+            counter_ = 1;
+            Spawn('<', kCrabX - 4, kCrabY - 6, 0.0, -8.0, 1.0, kPea);
+        }
+        if (counter_ == 1 && t > 1.4) {
+            counter_ = 2;
+            Spawn('>', kCrabX + 21, kCrabY - 6, 0.0, -8.0, 1.0, kTomato);
+        }
+        if (counter_ == 2 && t > 2.0) {
+            counter_ = 3;
+            Spawn('=', kCrabX + 7, kCrabY - 9, 0.0, -8.0, 1.0, kWhite);
+        }
+        return;
+    }
+    if (t < 3.6) {
+        pose_.lookY = -1;
+        pose_.left = static_cast<int>(t / 0.15) % 2 ? Claw::High : Claw::Up;
+        if (counter_ == 3) {
+            counter_ = 4;
+            Spawn('?', kCrabX + 6, kCrabY - 9, 0.0, -6.0, 1.0, kWhite);
+        }
+        return;
+    }
+    if (t < 5.0) {
+        sheetGap_ = static_cast<int>(std::lround(10.0 * (1.0 - Smooth((t - 3.6) / 0.9))));
+        pose_.left = Claw::Mid;
+        pose_.right = Claw::Mid;
+        pose_.lookY = 1;
+        if (t > 4.6) {
+            pose_.eyes = Eyes::Surprised;
+            shake_ = (static_cast<int>(t / 0.06) % 2) ? 1 : -1;
+            if (counter_ == 4) {
+                counter_ = 5;
+                Spawn('!', kCrabX + 6, kCrabY - 9, 0.0, -8.0, 0.8, kBang);
+            }
+        }
+        return;
+    }
+    sheetGap_ = 0;
+    if (t < 6.6) {
+        taped_ = true;
+        timerB_ = std::min(8.0, (t - 5.0) / 0.1);
+        const bool a = static_cast<int>(t / 0.12) % 2 == 0;
+        pose_.left = a ? Claw::Up : Claw::Mid;
+        pose_.right = a ? Claw::Mid : Claw::Up;
+        pose_.lookY = 1;
+        timerA_ -= dt;
+        if (timerA_ <= 0.0) {
+            timerA_ = 0.15;
+            Spawn('p', kCrabX + 8 + RndI(-1, 1), kCrabY + 1 + RndI(0, 6), Rnd(-6.0, 6.0), Rnd(-6.0, -2.0), 0.4, kWhite);
+        }
+        return;
+    }
+    taped_ = true;
+    timerB_ = 8.0;
+    sheetY_ = -6;
+    pose_.left = Claw::High;
+    pose_.right = Claw::High;
+    pose_.eyes = Eyes::Happy;
+    if (counter_ == 5) {
+        counter_ = 6;
+        hopV_ = 40.0;
+    }
+    devSpeech_ = t > 6.8 && t < 8.3 ? "MERGED" : nullptr;
+}
+
+void Mate::RenderDev(int ox, int oy, bool front)
+{
+    constexpr uint32_t kCoffeeSpill = 0x6B3E1F;
+    const int side = propSide_;
+    if (!front) {
+        if (duckDir_ != 0) {
+            canvas_.DrawDuck(side > 0 ? kCrabX + 19 : kCrabX - 10, kFeetRow - 1 - duckBob_, duckDir_, duckQuack_);
+        }
+        if (plates_ > 0) {
+            canvas_.DrawPlates(side > 0 ? kCrabX + 18 : kCrabX - 9, kFeetRow - 1, plates_, plateLean_);
+        }
+        if (mug_ > 0) {
+            canvas_.DrawMug(side > 0 ? kCrabX + 17 : kCrabX - 7, kFeetRow - 1, side, mug_ == 2);
+        }
+        if (snowman_ > 0) {
+            canvas_.DrawSnowman(side > 0 ? kCrabX + 24 : kCrabX - 9, kFeetRow - 1, snowman_, snowmanWave_, -side);
+        }
+        return;
+    }
+    if (snowCarry_ > 0) {
+        canvas_.DrawSnowman(ox + 8, oy - (pose_.hat != Hat::None ? 8 : 1), snowCarry_, false, 1);
+    }
+    if (flyPlateX_ >= 0) {
+        canvas_.DrawPlate(flyPlateX_, flyPlateY_);
+    }
+    if (spill_ > 0) {
+        for (int k = 0; k < spill_; ++k) {
+            const int x = side > 0 ? ox + 14 - k : ox + 1 + k;
+            canvas_.Put(x, oy + 8, kCoffeeSpill);
+            if (k % 2 == 0) {
+                canvas_.Put(x, oy + 9, kCoffeeSpill);
+            }
+        }
+    }
+    if (sheetGap_ >= 0) {
+        const int top = oy + sheetY_;
+        const int misaligned = sheetGap_ < 3 ? 1 : 0;
+        canvas_.DrawSheet(ox + 2 - sheetGap_, top, kPea, 1);
+        canvas_.DrawSheet(ox + 8 + sheetGap_, top + misaligned, kTomato, 2);
+        if (taped_) {
+            canvas_.DrawTape(ox + 7, top, static_cast<int>(timerB_) + misaligned);
+        }
+    }
+    if (bulb_) {
+        canvas_.DrawBulb(ox + 8, oy - 12);
+    }
+    if (devSpeech_) {
+        canvas_.DrawSpeech(ox + 8, sheetGap_ >= 0 ? oy + sheetY_ - 1 : oy - 1, devSpeech_, 1000);
+    }
+}
+
 void Mate::Render()
 {
     if (!bits_) {
@@ -3139,10 +3756,12 @@ void Mate::Render()
         canvas_.DrawParachute(ox + 8, oy - 14, 2);
     }
     RenderDuo(ox, oy, false);
+    RenderDev(ox, oy, false);
     if (!duoGone_) {
         canvas_.DrawCrab(pose_, ox, oy);
         RenderDuo(ox, oy, true);
     }
+    RenderDev(ox, oy, true);
     if (sink_ > 0) {
         canvas_.Erase(ox - 6, kFeetRow, ox + kCrabW + 6, kCanvasH - 1);
     }
@@ -6050,9 +6669,10 @@ void Mate::TestAnimation(int id)
                                 Act::Think, Act::Sneeze, Act::Sit, Act::Build, Act::Paint, Act::Magic,
                                 Act::Cook, Act::Wizard, Act::GreyWizard, Act::Rocket, Act::Dust, Act::Sweep,
                                 Act::Yoga, Act::Fish, Act::Read, Act::Juggle, Act::Water, Act::Fitness,
-                                Act::Skate, Act::Umbrella, Act::Coffee, Act::Yawn, Act::Portal, Act::Climb};
-    static_assert(sizeof(kActs) / sizeof(kActs[0]) == kAnimClimb + 1, "one act per activity row");
-    if (id >= 0 && id <= kAnimClimb) {
+                                Act::Skate, Act::Umbrella, Act::Coffee, Act::Yawn, Act::Portal, Act::Climb,
+                                Act::Duck, Act::Stack, Act::Spill, Act::Merge, Act::IceSkate, Act::Snowman};
+    static_assert(sizeof(kActs) / sizeof(kActs[0]) == kAnimSnowman + 1, "one act per activity row");
+    if (id >= 0 && id <= kAnimSnowman) {
         forcedAct_ = true;
         PlayAct(kActs[id]);
     }

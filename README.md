@@ -16,9 +16,11 @@ hides again.
 
 ## Download
 
-Get `clawdmate.exe` from the [latest release](https://github.com/dwerbin/strayclawd/releases/latest)
+Latest version: [StrayClawd 0.2](https://github.com/dwerbin/strayclawd/releases/tag/v0.2).
+Download [`clawdmate.exe`](https://github.com/dwerbin/strayclawd/releases/download/v0.2/clawdmate.exe)
 and run it. One small file, no install, Windows 10/11 x64. The crab shows up after 3 s; right
-click its tray icon for the menu.
+click its tray icon for the menu. Run it again for more crabs. Older versions are on the
+[releases page](https://github.com/dwerbin/strayclawd/releases).
 
 ## Features
 
@@ -26,7 +28,8 @@ click its tray icon for the menu.
   falls when it closes.
 - More than 30 animations: typing, dancing, sleeping, DIY, painter, wizards, cooking,
   fishing, juggling, a plant that grows and explodes, skateboard, rocket, yoga, cleaning, a
-  portal gun, climbing onto a higher window and more (see the [gallery](#gallery)).
+  portal gun, climbing onto a higher window, rubber duck debugging, a stack overflow, coffee on
+  the keyboard, a merge conflict and more (see the [gallery](#gallery)).
 - Reacts to the mouse: stares at the cursor, chases it, waves at it, gets dizzy.
 - Drag and throw it; it lands on the next window below.
 - Run it several times for several crabs. When two crabs are close, they play together: talk,
@@ -35,8 +38,9 @@ click its tray icon for the menu.
   on a Friday... Three crabs can build a pyramid, play in a band, hold a stand-up meeting,
   review code or dance a conga.
 - Configure the chance of each animation, or turn it off.
-- Time of day and seasons: coffee in the morning, nightcap at night, Santa hat in December,
-  witch hat at Halloween.
+- Time of day and seasons: coffee in the morning, nightcap at night; in winter a blue beanie,
+  ice skating and a snowman; now and then a Santa hat before Christmas and a witch hat at
+  Halloween.
 - Tiny and light: one exe, no install, no external library.
 
 ## Build
@@ -120,10 +124,29 @@ Settings are stored in `HKCU\Software\StrayClawd` (the animations in its `Animat
     blue one on the other window, and blows on his gun.
   - Climb: when a window just a bit higher (6 to 28 px of crab art) stands next to his edge,
     he walks to its side, climbs it with a lot of effort and stands on top.
+  - Rubber duck debugging: a rubber duck pops up next to him; he explains his problem to it
+    with "..." bubbles, the duck quacks once, a light bulb turns on above his head and he
+    types fast while the duck nods.
+  - Stack overflow: he throws plates onto a pile that grows higher than him and starts to
+    wobble; it falls down in a rain of plates and he is dizzy for a moment.
+  - Coffee on the keyboard: a sip, then he types and knocks his mug over; coffee runs onto the
+    keyboard, sparks fly, "OOPS". He dries it with a pink hair dryer, presses one key, and it
+    works.
+  - Merge conflict: one sheet in each claw, green `<` and red `>`; he scratches his head,
+    pushes them together (they do not line up), tapes them anyway and holds up the result:
+    "MERGED".
 - Time of day: coffee in the morning (6-11 h), yawns after lunch and in the evening, more
   sleep and a nightcap at night (21-6 h).
-- Seasons: Santa hat, white beard and snow in December, witch hat from 24 to 31 October, party hat and
-  confetti on 1 January and on your party day (tray: "Today is a party day").
+- Seasons: each time he shows up, he picks an outfit at random, so he does not wear it all the
+  time. Party hat and confetti on 1 January and on your party day (tray: "Today is a party
+  day"): 60 %. Santa hat and white beard from 10 to 26 December: 20 % (40 % on 24 and 25
+  December). Blue beanie from December to February: 35 %. Witch hat from 24 to 31 October:
+  35 %. Snow falls on half of his visits in winter.
+- Winter only (December to February):
+  - Ice skating: he glides along the title bar on skates, spins, then glides back.
+  - Snowman: he rolls a ball of snow, stacks the body and the head, adds the eyes, the
+    carrot nose, the stick arms, a scarf and a top hat. The snowman waves back at him, then
+    vanishes in a puff of snow.
 - He sits more often on the window you are using.
 - Sometimes, when the cursor comes near and just above him, he chases it along the edge and
   jumps to catch it.
@@ -286,6 +309,20 @@ Pure Win32 + GDI, C++20, no external library.
   <tr>
     <td align="center"><img src="art/poses/portal.png" alt="Portal gun: two portals" width="168"><br>Portal gun</td>
     <td align="center"><img src="art/poses/climb.png" alt="Climbing onto a higher window" width="168"><br>Climb</td>
+    <td align="center"><img src="art/poses/rubber_duck.png" alt="Explaining a problem to a rubber duck" width="168"><br>Rubber duck</td>
+    <td align="center"><img src="art/poses/rubber_duck_idea.png" alt="Rubber duck: a light bulb turns on" width="168"><br>Rubber duck: the idea</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="art/poses/stack_overflow.png" alt="A wobbling pile of plates" width="168"><br>Stack overflow</td>
+    <td align="center"><img src="art/poses/coffee_spill.png" alt="Coffee spilled on the keyboard: OOPS" width="168"><br>Coffee on the keyboard</td>
+    <td align="center"><img src="art/poses/hair_dryer.png" alt="Drying the keyboard with a hair dryer" width="168"><br>Hair dryer</td>
+    <td align="center"><img src="art/poses/merge_conflict.png" alt="Merge conflict: two sheets that do not match" width="168"><br>Merge conflict</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="art/poses/merged.png" alt="Two sheets taped together: MERGED" width="168"><br>Merged</td>
+    <td align="center"><img src="art/poses/winter_beanie.png" alt="Winter: a blue beanie" width="168"><br>Winter beanie</td>
+    <td align="center"><img src="art/poses/ice_skating.png" alt="Ice skating in a blue beanie" width="168"><br>Ice skating</td>
+    <td align="center"><img src="art/poses/snowman.png" alt="A snowman with a top hat waves at the crab" width="168"><br>Snowman</td>
   </tr>
   <tr>
     <td align="center"><img src="art/poses/duo_talk.png" alt="Two crabs talking" width="168"><br>Duo: talk</td>
