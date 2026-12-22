@@ -16,8 +16,8 @@ hides again.
 
 ## Download
 
-Latest version: [StrayClawd 0.2](https://github.com/dwerbin/strayclawd/releases/tag/v0.2).
-Download [`clawdmate.exe`](https://github.com/dwerbin/strayclawd/releases/download/v0.2/clawdmate.exe)
+Latest version: [StrayClawd 0.3](https://github.com/dwerbin/strayclawd/releases/tag/v0.3).
+Download [`clawdmate.exe`](https://github.com/dwerbin/strayclawd/releases/download/v0.3/clawdmate.exe)
 and run it. One small file, no install, Windows 10/11 x64. The crab shows up after 3 s; right
 click its tray icon for the menu. Run it again for more crabs. Older versions are on the
 [releases page](https://github.com/dwerbin/strayclawd/releases).
